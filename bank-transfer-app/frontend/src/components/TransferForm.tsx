@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import './TransferForm.css';
+import { validateIban, normalizeIban } from '../ibanValidation';
 
 interface FormData {
   recipientName: string;
@@ -31,6 +32,9 @@ function formatAmount(raw: string): string {
 export default function TransferForm() {
   const [formData, setFormData] = useState<FormData>(initialFormData);
   const [successMessage, setSuccessMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [ibanError, setIbanError] = useState('');
+  const [ibanTouched, setIbanTouched] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -42,6 +46,9 @@ export default function TransferForm() {
       const raw = unformatIban(value);
       if (raw.length <= 34) {
         setFormData({ ...formData, iban: raw });
+        if (ibanError || ibanTouched) {
+          setIbanError(validateIban(raw));
+        }
       }
       return;
     }
@@ -57,17 +64,32 @@ export default function TransferForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSuccessMessage('');
+    setErrorMessage('');
+
+    const validationError = validateIban(formData.iban);
+    setIbanTouched(true);
+    setIbanError(validationError);
+    if (validationError) {
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
       const response = await fetch('/api/transfers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, iban: normalizeIban(formData.iban) }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setErrorMessage(data.message || 'The transfer could not be submitted.');
+        return;
+      }
       setSuccessMessage(data.message);
+    } catch {
+      setErrorMessage('The transfer could not be submitted.');
     } finally {
       setIsSubmitting(false);
     }
@@ -76,6 +98,9 @@ export default function TransferForm() {
   const handleReset = () => {
     setFormData(initialFormData);
     setSuccessMessage('');
+    setErrorMessage('');
+    setIbanError('');
+    setIbanTouched(false);
   };
 
   const today = new Date();
@@ -95,6 +120,12 @@ export default function TransferForm() {
             <path d="M6 10l3 3 5-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <span>{successMessage}</span>
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="error-banner" role="alert">
+          <span>{errorMessage}</span>
         </div>
       )}
 
@@ -139,12 +170,25 @@ export default function TransferForm() {
             value={formatIban(formData.iban)}
             onChange={handleChange}
             onFocus={() => setFocusedField('iban')}
-            onBlur={() => setFocusedField(null)}
+            onBlur={() => {
+              setFocusedField(null);
+              if (formData.iban !== '') {
+                setIbanTouched(true);
+                setIbanError(validateIban(formData.iban));
+              }
+            }}
             placeholder="DE00 0000 0000 0000 0000 00"
             autoComplete="off"
-            className="form-input form-input--mono"
+            aria-invalid={ibanError ? true : undefined}
+            aria-describedby={ibanError ? 'iban-error' : undefined}
+            className={`form-input form-input--mono ${ibanError ? 'form-input--error' : ''}`}
             spellCheck={false}
           />
+          {ibanError && (
+            <div id="iban-error" className="form-field-error" role="alert">
+              {ibanError}
+            </div>
+          )}
           <div className="form-field-hint">
             {formData.iban.length > 0 && (
               <span className="iban-counter">{formData.iban.length}/22 characters</span>
