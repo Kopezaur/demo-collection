@@ -177,6 +177,10 @@
 }
 
 /* ── Field hints ── */
+.form-input--error { border-color: #c62828; }
+.form-field-error { color: #c62828; font-size: 0.8125rem; margin-top: 0.25rem; }
+.error-banner { background: #fdecea; color: #c62828; border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 1rem; }
+
 .form-field-hint {
   display: flex;
   justify-content: flex-end;
