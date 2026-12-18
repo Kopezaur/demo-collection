@@ -18,7 +18,7 @@ public class TransferController {
     public ResponseEntity<TransferResponse> submitTransfer(@RequestBody TransferRequest request) {
         if (!IbanValidator.isValid(request.iban())) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(new TransferResponse("Invalid IBAN format.", "ERROR"));
+                    .body(new TransferResponse("Invalid IBAN format (field: iban).", "ERROR"));
         }
         return ResponseEntity.ok(new TransferResponse(
                 "Transfer to " + request.recipientName() + " submitted successfully.",
